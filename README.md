@@ -74,7 +74,7 @@ The following are some notable features that this particular installation uses:
 * Voice alerts for when grid power has been lost, as well as when it is back on (it's a must in South Africa, and with a solar system you don't always know if the grid is back on, or when it has gone off)
 * Voice alert for 30 minutes before scheduled load shedding for our zone starts (just some time to put shower hot water on)
 * Critical alert when battery SOC gets down to 16%
-* Full-charge mode automations (start, hold, finish) with phone notifications - see packages/full_charge_mode.yaml
+* Full-charge mode automations (start, hold, finish) with phone notifications to automate adjust the Min SOC upwards to 50% the following day if no full charge of the Victron battery has been achieved for the last 7 days  - see packages/full_charge_mode.yaml. It will revert to previous Min SOC after a full charge is achieved
 
 ## Files
 * File in docker sub-folder is the docker-compose file I used to create the Home Assistant container
