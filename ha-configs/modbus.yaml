@@ -24,6 +24,8 @@
       address: 843
       data_type: uint16
       unique_id: battery_soc
+      device_class: battery
+      state_class: measurement
       
     - name: "Battery Voltage"  # // Battery Voltage determined from different measurements. In order of preference: BMV-voltage (V), Multi-DC-Voltage (CV), MPPT-DC-Voltage (ScV), Charger voltage //com.victronenergy.system
       unit_of_measurement: "V"
@@ -49,6 +51,7 @@
       slave: 100
       address: 842
       device_class: power
+      state_class: measurement
       
     - name: "Battery State"
       scale: 1
@@ -112,6 +115,7 @@
       data_type: uint16
       device_class: power
       unique_id: pv_power
+      state_class: measurement
       
     - name: "Grid Lost Alarm" # \\ 0=Ok;2=Alarm - does not seem to work but try use active input source != 1 or = 240
       scale: 1
@@ -132,18 +136,21 @@
       precision: 1
       slave: 246
       address: 35
+      data_type: uint16
       
     - name: "Overload alarm" # \\ 0=Ok;1=Warning;2=Alarm
       scale: 1
       precision: 1
       slave: 246
       address: 36
+      data_type: uint16
     - name: "VE.Bus state" # \\ 0=Off;1=Low Power;2=Fault;3=Bulk;4=Absorption;5=Float;6=Storage;7=Equalize;8=Passthru;9=Inverting;10=Power assist;11=Power supply;252=Bulk protection (displays Ext.Control)
       scale: 1
       precision: 1
       scan_interval: 5
       slave: 246
       address: 31
+      data_type: uint16
       
     - name: "VE.Bus error state" # \\ 0=No error;1=VE.Bus Error 1: Device is switched off because one of the other phases in the system has switched off;2=VE.Bus Error 2: New and old types MK2 are mixed in the system;3=VE.Bus Error 3: Not all- or more than- the expected devices were found in the system;4=VE.Bus Error 4: No other device whatsoever detected;5=VE.Bus Error 5: Overvoltage on AC-out;6=VE.Bus Error 6: Error in DDC Program;7=VE.Bus BMS connected- which requires an Assistant- but no assistant found;10=VE.Bus Error 10: System time synchronisation problem occurred;14=VE.Bus Error 14: Device cannot transmit data;16=VE.Bus Error 16: Dongle missing;17=VE.Bus Error 17: One of the devices assumed master status because the original master failed;18=VE.Bus Error 18: AC Overvoltage on the output of a slave has occurred while already switched off;22=VE.Bus Error 22: This device cannot function as slave;24=VE.Bus Error 24: Switch-over system protection initiated;25=VE.Bus Error 25: Firmware incompatibility. The firmware of one of the connected device is not sufficiently up to date to operate in conjunction with this device;26=VE.Bus Error 26: Internal error
       scale: 1
@@ -151,6 +158,7 @@
       scan_interval: 5
       slave: 246
       address: 32
+      data_type: uint16
       
     - name: "Victron battery min SoC"
       unit_of_measurement: "%"
@@ -187,6 +195,7 @@
       precision: 0
       slave: 225
       address: 267
+      data_type: uint16
       
     - name: "Solar Battery Low Temp"  # \\ 0=No alarm;2=Alarm
       scale: 1
@@ -194,6 +203,7 @@
       scan_interval: 60
       slave: 225
       address: 273
+      data_type: uint16
       
     - name: "Solar Battery High Temp"  # \\ 0=No alarm;2=Alarm
       scale: 1
@@ -201,14 +211,16 @@
       scan_interval: 60
       slave: 225
       address: 274
+      data_type: uint16
       
     - name: "Solar Battery Deepest Discharge"  # \\ Ah
       unit_of_measurement: "Ah"
-      scale: 1
+      scale: -0.1
       precision: 1
       scan_interval: 60
       slave: 225
       address: 281
+      data_type: uint16
       
     - name: "Solar Battery Cycles"
       scale: 1
@@ -216,14 +228,16 @@
       scan_interval: 3600
       slave: 225
       address: 284
+      data_type: uint16
       
     - name: "Solar Battery Last Full Charge" # \\ Seconds
       unit_of_measurement: "s"
-      scale: 0.01
+      scale: 100
       precision: 0
       scan_interval: 3600
       slave: 225
       address: 289
+      data_type: uint16
       
     - name: "Solar Battery Health"   # \\ Percent
       unit_of_measurement: "%"
@@ -232,6 +246,7 @@
       scan_interval: 3600
       slave: 225
       address: 304
+      data_type: uint16
       
     - name: "Solar Battery Maximum Capacity"  # \\ Ah
       unit_of_measurement: "Ah"
@@ -240,6 +255,7 @@
       scan_interval: 300
       slave: 225
       address: 309
+      data_type: uint16
       
     - name: "Solar Battery Cell Imbalance Alarm"  #  \\ 0=No alarm;2=Alarm
       scale: 1
@@ -247,6 +263,7 @@
       scan_interval: 60
       slave: 225
       address: 322
+      data_type: uint16
        
 ###############################################################
 #                                                             #
@@ -259,6 +276,7 @@
       scale: 0.01
       slave: 247
       address: 776
+      data_type: uint16
 
     - name: "PV Power Charger" # \\ Not available if multiple VE.Can chargers are combined
       unit_of_measurement: "W"
@@ -267,14 +285,19 @@
       scan_interval: 5
       slave: 247
       address: 789
+      data_type: uint16
       device_class: power
               
     - name: "Yield so far today" # \\ Today's yield
       unit_of_measurement: "kWh"
       scale: 0.1
-      precision: 3
+      precision: 1
       slave: 247
       address: 784
+      data_type: uint16
+      device_class: energy
+      state_class: total_increasing
+      unique_id: victron_pv_yield_today
       
     - name: "Maximum charge power today" # \\ Today's maximum power
       unit_of_measurement: "W"
@@ -282,6 +305,7 @@
       precision: 0
       slave: 247
       address: 785
+      data_type: uint16
 
     - name: "Yield total yesterday" # \\ Yesterdays's yield
       unit_of_measurement: "kWh"
@@ -289,6 +313,7 @@
       precision: 3
       slave: 247
       address: 786
+      data_type: uint16
 
     - name: "Maximum charge power yesterday" # \\ Yesterdays's maximum power
       unit_of_measurement: "W"
@@ -296,8 +321,65 @@
       precision: 0
       slave: 247
       address: 787
+      data_type: uint16
 
     - name: "Solar charger error" # \\ 0=No error;1=Battery temperature too high;2=Battery voltage too high;3=Battery temperature sensor miswired (+);4=Battery temperature sensor miswired (-);5=Battery temperature sensor disconnected;6=Battery voltage sense miswired (+);7=Battery voltage sense miswired (-);8=Battery voltage sense disconnected;9=Battery voltage wire losses too high;17=Charger temperature too high;18=Charger over-current;19=Charger current polarity reversed;20=Bulk time limit reached;22=Charger temperature sensor miswired;23=Charger temperature sensor disconnected;34=Input current too high
       precision: 0
       slave: 247
       address: 788
+      data_type: uint16
+
+###############################################################
+#                                                             #
+#     VE.Bus energy counters - MultiPlus slave 246            #
+#     uint32, scale /100 kWh, cumulative (total_increasing)   #
+#                                                             #
+###############################################################
+
+    - name: "VE.Bus Energy Grid to Loads"  # \\ /Energy/AcIn1ToAcOut
+      unit_of_measurement: "kWh"
+      scale: 0.01
+      precision: 2
+      scan_interval: 60
+      slave: 246
+      address: 74
+      data_type: uint32
+      device_class: energy
+      state_class: total_increasing
+      unique_id: vebus_energy_acin1_to_acout
+
+    - name: "VE.Bus Energy Grid to Battery"  # \\ /Energy/AcIn1ToInverter
+      unit_of_measurement: "kWh"
+      scale: 0.01
+      precision: 2
+      scan_interval: 60
+      slave: 246
+      address: 76
+      data_type: uint32
+      device_class: energy
+      state_class: total_increasing
+      unique_id: vebus_energy_acin1_to_battery
+
+    - name: "VE.Bus Energy Battery to Grid"  # \\ /Energy/InverterToAcIn1
+      unit_of_measurement: "kWh"
+      scale: 0.01
+      precision: 2
+      scan_interval: 60
+      slave: 246
+      address: 86
+      data_type: uint32
+      device_class: energy
+      state_class: total_increasing
+      unique_id: vebus_energy_battery_to_acin1
+
+    - name: "VE.Bus Energy Battery to Loads"  # \\ /Energy/InverterToAcOut
+      unit_of_measurement: "kWh"
+      scale: 0.01
+      precision: 2
+      scan_interval: 60
+      slave: 246
+      address: 90
+      data_type: uint32
+      device_class: energy
+      state_class: total_increasing
+      unique_id: vebus_energy_battery_to_acout

@@ -417,7 +417,7 @@
       - media_content_type: provider
         media_content_id: media-source://tts/google_translate?message=Attention+Critical+warning%21+Solar+system+battery+just+16%25+and+you+need+to+urgency+turn+off+devices+and+power+will+soon+run+out&language=en-za
     action: media_player.play_media
-  - action: notify.mobile_app_sm_s918b
+  - action: notify.mobile_app_daniephone
     data:
       message: Attention Critical warning! Solar system battery just 16% and you need
         to urgency turn off devices and power will soon run out
@@ -456,7 +456,7 @@
   - data:
       title: Home Assistant Alert
       message: Warning! Ham radio power usage is high for 30 seconds already!
-    action: notify.mobile_app_sm_a135f
+    action: notify.mobile_app_daniephone
   mode: single
 - id: '1673525651708'
   alias: Announce load shedding starting 45 mins
@@ -624,7 +624,12 @@
 - id: '1694981953108'
   alias: Ring Doorbell Battery Low
   description: ''
-  triggers: []
+  triggers:
+  - trigger: numeric_state
+    entity_id: sensor.front_gate_battery
+    below: 60
+    for:
+      minutes: 5
   conditions:
   - type: is_battery_level
     condition: device
@@ -652,7 +657,7 @@
     action: media_player.play_media
   - data:
       message: 'HA: Ring Doorbell Battery May Be Low'
-    action: notify.mobile_app_sm_s918b
+    action: notify.mobile_app_daniephone
   mode: single
 - id: '1695058240227'
   alias: Restart Battery Last Full Timer
@@ -688,6 +693,10 @@
     trigger: numeric_state
   conditions: []
   actions:
+  - action: notify.mobile_app_daniephone
+    data:
+      title: Solar battery needs a full charge
+      message: 'Solar battery has not reached 100% for {{ states("sensor.battery_last_full_days") }} days. Please fully charge it.'
   - action: media_player.volume_set
     metadata: {}
     data:
@@ -718,7 +727,7 @@
   description: Announces if battery changes to low
   triggers:
   - entity_id:
-    - binary_sensor.thornton_battery
+    - binary_sensor.thornton_cape_town_battery
     to: 'on'
     for:
       hours: 0

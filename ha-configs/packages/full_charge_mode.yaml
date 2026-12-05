@@ -1,0 +1,132 @@
+# FULL-CHARGE MODE - ensures the Balancell reaches 100% SOC at least every 7 days without charging from the grid
+# Normal min SoC (eg. 30% summer, 40-45% winter) is saved when the mode starts and restored at 100%
+# Step 1: battery_last_full_days reaches 7 -> save current Victron min SoC, mode on (Victron not changed yet)
+# Step 2: SOC reaches hold+5% (55%) -> raise min SoC ONCE to the hold level (50%)
+#         Never set above actual SOC, so the ESS won't grid charge; never raised again, so a cloudy day
+#         can't trap the battery at a high min SoC. Skipped if normal min SoC is already >= hold (winter)
+# Step 3: battery hits 100% (battery_last_full_date updates) -> restore saved min SoC, mode off
+# Min SoC writes go via the input_number.multiplus_minimum_soc slider, so the existing
+# "Victron Modbus Write min SOC manual" automation writes reg 2901 (slave 100) and everything stays in sync
+# Created 2026-12-05 with Claude. Also documented in Obsidian note "Home Assistant with Victron Integration.md"
+
+input_boolean:
+  full_charge_mode:
+    name: Full charge mode
+    icon: mdi:battery-sync
+
+input_number:
+  # Saved automatically from sensor.victron_battery_min_soc when the mode starts
+  min_soc_normal:
+    name: Min SoC normal (saved)
+    min: 20
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
+    icon: mdi:battery-arrow-down
+  # Level min SoC is raised to once SOC has reached this + 5%
+  min_soc_full_charge_hold:
+    name: Min SoC full charge hold
+    min: 30
+    max: 90
+    step: 5
+    unit_of_measurement: "%"
+    icon: mdi:battery-lock
+
+automation:
+  - id: full_charge_mode_start
+    alias: Full charge mode - start
+    description: Step 1 - battery not at 100% for 7 days, so save the normal min SoC and turn full charge mode on
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.battery_last_full_days
+        above: 6
+    conditions:
+      - condition: state
+        entity_id: input_boolean.full_charge_mode
+        state: "off"
+      - condition: template
+        value_template: "{{ has_value('sensor.victron_battery_min_soc') }}"
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.min_soc_normal
+        data:
+          value: "{{ states('sensor.victron_battery_min_soc') | int }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.full_charge_mode
+      - action: notify.mobile_app_daniephone
+        data:
+          title: Full charge mode started
+          message: >-
+            Battery not at 100% for {{ states('sensor.battery_last_full_days') }} days.
+            Saved min SoC {{ states('input_number.min_soc_normal') | int }}%. Will hold at
+            {{ states('input_number.min_soc_full_charge_hold') | int }}% once solar reaches
+            {{ states('input_number.min_soc_full_charge_hold') | int + 5 }}%.
+    mode: single
+
+  - id: full_charge_mode_hold
+    alias: Full charge mode - hold
+    description: Step 2 - SOC has reached hold+5% on solar, so raise min SoC once to the hold level (never above actual SOC)
+    triggers:
+      - trigger: template
+        value_template: >-
+          {{ states('sensor.battery_soc') | float(0) >=
+             states('input_number.min_soc_full_charge_hold') | float(50) + 5 }}
+      - trigger: state
+        entity_id: input_boolean.full_charge_mode
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.full_charge_mode
+        state: "on"
+      - condition: template
+        value_template: >-
+          {% set soc = states('sensor.battery_soc') %}
+          {% set hold = states('input_number.min_soc_full_charge_hold') | float(50) %}
+          {% set cur = states('sensor.victron_battery_min_soc') %}
+          {{ is_number(soc) and is_number(cur)
+             and soc | float >= hold + 5
+             and cur | float < hold }}
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.multiplus_minimum_soc
+        data:
+          value: "{{ states('input_number.min_soc_full_charge_hold') | int }}"
+      - action: notify.mobile_app_daniephone
+        data:
+          title: Full charge mode - holding
+          message: >-
+            SOC {{ states('sensor.battery_soc') | int }}%. Min SoC raised to
+            {{ states('input_number.min_soc_full_charge_hold') | int }}% until the battery reaches 100%.
+    mode: single
+
+  - id: full_charge_mode_finish
+    alias: Full charge mode - finish
+    description: Step 3 - battery reached 100% (Battery Last Full Date updated), so restore the saved min SoC and turn the mode off
+    triggers:
+      - trigger: state
+        entity_id: input_datetime.battery_last_full_date
+    conditions:
+      - condition: state
+        entity_id: input_boolean.full_charge_mode
+        state: "on"
+    actions:
+      - if:
+          - condition: template
+            value_template: "{{ states('input_number.min_soc_normal') | int(0) >= 20 }}"
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.multiplus_minimum_soc
+            data:
+              value: "{{ states('input_number.min_soc_normal') | int }}"
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.full_charge_mode
+      - action: notify.mobile_app_daniephone
+        data:
+          title: Full charge mode finished
+          message: Battery reached 100%. Min SoC restored to {{ states('input_number.min_soc_normal') | int }}%.
+    mode: single

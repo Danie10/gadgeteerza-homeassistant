@@ -1,7 +1,7 @@
 {
   "version": 1,
   "minor_version": 1,
-  "key": "lovelace",
+  "key": "lovelace.lovelace",
   "data": {
     "config": {
       "views": [
@@ -168,12 +168,15 @@
                         },
                         {
                           "entity": "sensor.load_shedding_stage_eskom"
+                        },
+                        {
+                          "entity": "sensor.load_shedding_area_za_wc_cpt_thornton_e9a8"
                         }
                       ]
                     },
                     {
                       "type": "markdown",
-                      "content": "{% set stage_sensor = \"sensor.load_shedding_stage_eskom\" %} {% set area_sensor = \"sensor.load_shedding_area_capetown_9_thornton\" %} {% set start_time = state_attr(stage_sensor, \"start_time\") %} {% set end_time = state_attr(stage_sensor, \"end_time\") %} {% set area_schedule = state_attr(area_sensor, \"forecast\") %} {% if area_schedule %}\n  {% set start_time = area_schedule[0].start_time %}\n  {% set end_time = area_schedule[0].end_time %}\n  {% if is_state(area_sensor, \"off\") %}\n    {% set starts_in = timedelta(minutes=state_attr(area_sensor, \"starts_in\")) %}\n    {% if is_state_attr(stage_sensor, \"stage\", 0) or starts_in.seconds > 86400  %}\n      <ha-alert alert-type=\"success\">{{ states(stage_sensor) }}</ha-alert>\n    {% elif not is_state_attr(stage_sensor, \"stage\", 0) and 0 < starts_in.seconds <= 86400 %}\n      <ha-alert alert-type=\"warning\">Load Shedding starts in {{ starts_in.seconds // 3600 }}h{{ (starts_in.seconds // 60) - (starts_in.seconds // 3600 * 60) }}m ({{ as_timestamp(start_time) | timestamp_custom(\"%H:%M\", True) }})</ha-alert>\n    {% endif %}\n  {% else %}\n    {% set ends_in = timedelta(minutes=state_attr(area_sensor, \"ends_in\")) %}\n    {% if is_state_attr(stage_sensor, \"stage\", 0) or ends_in.seconds > 86400 %}\n      <ha-alert alert-type=\"success\">{{ states(stage_sensor) }}</ha-alert>\n    {% elif not is_state_attr(stage_sensor, \"stage\", 0) and 0 < ends_in.seconds <= 86400 %}\n      <ha-alert alert-type=\"error\">Load Shedding ends in {{ ends_in.seconds // 3600 }}h{{ (ends_in.seconds // 60) - (ends_in.seconds // 3600 * 60) }}m  ({{ as_timestamp(end_time) | timestamp_custom(\"%H:%M\", True) }})</ha-alert>\n    {% endif %}\n  {% endif %}\n{% endif %} {% set area_forecast = state_attr(area_sensor, \"forecast\" )%} {% if area_forecast %} <table width=\"100%\"  border=0>\n  <tbody>\n  <tr>\n    <td width=\"34px\"><ha-icon icon=\"mdi:calendar\"></ha-icon></td>\n    <td align=\"left\" colspan=3>Forecast : :  {{ state_attr(area_sensor, \"friendly_name\") }}</td>\n  </tr>\n  {% for forecast in area_forecast[:3] %}\n  <tr>\n    <td></td>\n    <td align=\"left\">\n    {{ as_timestamp(forecast.start_time) | timestamp_custom(\"%-d %B\", True) }}\n    </td>\n    <td align=\"left\">\n    {{ as_timestamp(forecast.start_time) | timestamp_custom(\"%H:%M\", True) }} - {{ as_timestamp(forecast.end_time) | timestamp_custom(\"%H:%M\", True) }}\n    </td>\n    <td align=\"right\">Stage {{ forecast.stage }}</td>\n  </tr>\n  {% endfor %}\n  </tbody>\n</table> {% endif %} {% set area_schedule = state_attr(area_sensor, \"schedule\" )%} {% if area_schedule %} <table width=\"100%\"  border=0>\n  <tbody>\n  <tr>\n    <td width=\"34px\"><ha-icon icon=\"mdi:calendar\"></ha-icon></td>\n    <td align=\"left\" colspan=3>Schedule : : {{ state_attr(area_sensor, \"friendly_name\") }}</td>\n  </tr>\n  {% for slot in area_schedule[:3] %}\n  <tr>\n    <td></td>\n    <td align=\"left\">\n    {{ as_timestamp(slot.start_time) | timestamp_custom(\"%-d %B\", True) }}\n    </td>\n    <td align=\"left\">\n    {{ as_timestamp(slot.start_time) | timestamp_custom(\"%H:%M\", True) }} - {{ as_timestamp(slot.end_time) | timestamp_custom(\"%H:%M\", True) }}\n    </td>\n    <td align=\"right\">Stage {{ slot.stage }}</td>\n  </tr>\n  {% endfor %}\n  </tbody>\n</table> {% endif %} {% set area_schedule = state_attr(area_sensor, \"schedule\" )%} {% if area_schedule %} <table width=\"100%\"  border=0>\n  <tbody>\n  <tr>\n    <td width=\"34px\"><ha-icon icon=\"mdi:calendar\"></ha-icon></td>\n    <td align=\"left\" colspan=3>Schedule : : {{ state_attr(area_sensor, \"friendly_name\") }}</td>\n  </tr>\n  {% for slot in area_schedule[:3] %}\n  <tr>\n    <td></td>\n    <td align=\"left\">\n    {{ as_timestamp(slot.start_time) | timestamp_custom(\"%-d %B\", True) }}\n    </td>\n    <td align=\"left\">\n    {{ as_timestamp(slot.start_time) | timestamp_custom(\"%H:%M\", True) }} - {{ as_timestamp(slot.end_time) | timestamp_custom(\"%H:%M\", True) }}\n    </td>\n    <td align=\"right\">Stage {{ slot.stage }}</td>\n  </tr>\n  {% endfor %}\n  </tbody>\n</table> {% endif %}\n"
+                      "content": "{% set stage_sensor = \"sensor.load_shedding_stage_eskom\" %} {% set area_sensor = \"sensor.load_shedding_area_za_wc_cpt_thornton_e9a8\" %} {% set start_time = state_attr(stage_sensor, \"start_time\") %} {% set end_time = state_attr(stage_sensor, \"end_time\") %} {% set area_schedule = state_attr(area_sensor, \"forecast\") %} {% if area_schedule %}\n  {% set start_time = area_schedule[0].start_time %}\n  {% set end_time = area_schedule[0].end_time %}\n  {% if is_state(area_sensor, \"off\") %}\n    {% set starts_in = timedelta(minutes=state_attr(area_sensor, \"starts_in\")) %}\n    {% if is_state_attr(stage_sensor, \"stage\", 0) or starts_in.seconds > 86400  %}\n      <ha-alert alert-type=\"success\">{{ states(stage_sensor) }}</ha-alert>\n    {% elif not is_state_attr(stage_sensor, \"stage\", 0) and 0 < starts_in.seconds <= 86400 %}\n      <ha-alert alert-type=\"warning\">Load Shedding starts in {{ starts_in.seconds // 3600 }}h{{ (starts_in.seconds // 60) - (starts_in.seconds // 3600 * 60) }}m ({{ as_timestamp(start_time) | timestamp_custom(\"%H:%M\", True) }})</ha-alert>\n    {% endif %}\n  {% else %}\n    {% set ends_in = timedelta(minutes=state_attr(area_sensor, \"ends_in\")) %}\n    {% if is_state_attr(stage_sensor, \"stage\", 0) or ends_in.seconds > 86400 %}\n      <ha-alert alert-type=\"success\">{{ states(stage_sensor) }}</ha-alert>\n    {% elif not is_state_attr(stage_sensor, \"stage\", 0) and 0 < ends_in.seconds <= 86400 %}\n      <ha-alert alert-type=\"error\">Load Shedding ends in {{ ends_in.seconds // 3600 }}h{{ (ends_in.seconds // 60) - (ends_in.seconds // 3600 * 60) }}m  ({{ as_timestamp(end_time) | timestamp_custom(\"%H:%M\", True) }})</ha-alert>\n    {% endif %}\n  {% endif %}\n{% endif %} {% set area_forecast = state_attr(area_sensor, \"forecast\" )%} {% if area_forecast %} <table width=\"100%\"  border=0>\n  <tbody>\n  <tr>\n    <td width=\"34px\"><ha-icon icon=\"mdi:calendar\"></ha-icon></td>\n    <td align=\"left\" colspan=3>Forecast : :  {{ state_attr(area_sensor, \"friendly_name\") }}</td>\n  </tr>\n  {% for forecast in area_forecast[:3] %}\n  <tr>\n    <td></td>\n    <td align=\"left\">\n    {{ as_timestamp(forecast.start_time) | timestamp_custom(\"%-d %B\", True) }}\n    </td>\n    <td align=\"left\">\n    {{ as_timestamp(forecast.start_time) | timestamp_custom(\"%H:%M\", True) }} - {{ as_timestamp(forecast.end_time) | timestamp_custom(\"%H:%M\", True) }}\n    </td>\n    <td align=\"right\">Stage {{ forecast.stage }}</td>\n  </tr>\n  {% endfor %}\n  </tbody>\n</table> {% endif %} {% set area_schedule = state_attr(area_sensor, \"schedule\" )%} {% if area_schedule %} <table width=\"100%\"  border=0>\n  <tbody>\n  <tr>\n    <td width=\"34px\"><ha-icon icon=\"mdi:calendar\"></ha-icon></td>\n    <td align=\"left\" colspan=3>Schedule : : {{ state_attr(area_sensor, \"friendly_name\") }}</td>\n  </tr>\n  {% for slot in area_schedule[:3] %}\n  <tr>\n    <td></td>\n    <td align=\"left\">\n    {{ as_timestamp(slot.start_time) | timestamp_custom(\"%-d %B\", True) }}\n    </td>\n    <td align=\"left\">\n    {{ as_timestamp(slot.start_time) | timestamp_custom(\"%H:%M\", True) }} - {{ as_timestamp(slot.end_time) | timestamp_custom(\"%H:%M\", True) }}\n    </td>\n    <td align=\"right\">Stage {{ slot.stage }}</td>\n  </tr>\n  {% endfor %}\n  </tbody>\n</table> {% endif %} {% set area_schedule = state_attr(area_sensor, \"schedule\" )%} {% if area_schedule %} <table width=\"100%\"  border=0>\n  <tbody>\n  <tr>\n    <td width=\"34px\"><ha-icon icon=\"mdi:calendar\"></ha-icon></td>\n    <td align=\"left\" colspan=3>Schedule : : {{ state_attr(area_sensor, \"friendly_name\") }}</td>\n  </tr>\n  {% for slot in area_schedule[:3] %}\n  <tr>\n    <td></td>\n    <td align=\"left\">\n    {{ as_timestamp(slot.start_time) | timestamp_custom(\"%-d %B\", True) }}\n    </td>\n    <td align=\"left\">\n    {{ as_timestamp(slot.start_time) | timestamp_custom(\"%H:%M\", True) }} - {{ as_timestamp(slot.end_time) | timestamp_custom(\"%H:%M\", True) }}\n    </td>\n    <td align=\"right\">Stage {{ slot.stage }}</td>\n  </tr>\n  {% endfor %}\n  </tbody>\n</table> {% endif %}\n"
                     }
                   ]
                 },
@@ -192,16 +195,6 @@
                   "multiline_secondary": false
                 }
               ]
-            },
-            {
-              "initial_view": "listWeek",
-              "type": "calendar",
-              "entities": [
-                "calendar.chantel_swart",
-                "calendar.holidays_in_south_africa",
-                "calendar.dvdmerwe_gmail_com"
-              ],
-              "title": "Our Schedule"
             },
             {
               "type": "vertical-stack",
@@ -636,15 +629,7 @@
               "show_name": true,
               "show_state": true,
               "show_icon": true,
-              "entity": "sensor.omv_disk",
-              "name": "OMV RAID"
-            },
-            {
-              "type": "entity",
-              "show_name": true,
-              "show_state": true,
-              "show_icon": true,
-              "entity": "binary_sensor.omv_system_reboot_pending",
+              "entity": "binary_sensor.omv_openmediavault_local_reboot_required",
               "name": "OMV Reboot?",
               "show_entity_picture": false
             },
@@ -653,7 +638,7 @@
               "show_name": true,
               "show_state": true,
               "show_icon": true,
-              "entity": "binary_sensor.omv_system_update_available",
+              "entity": "update.omv_openmediavault_local_system_update",
               "name": "OMV Update?",
               "show_entity_picture": false
             },
@@ -669,135 +654,109 @@
           ],
           "cards": [
             {
-              "type": "horizontal-stack",
+              "type": "vertical-stack",
               "cards": [
                 {
                   "type": "gauge",
-                  "entity": "sensor.speedtest_ping",
-                  "min": 0,
-                  "max": 100,
+                  "entity": "sensor.ata_st6000vn006_2zm186_sda_sda_used",
+                  "name": "OMV DATA-A Disk Used",
                   "needle": true,
                   "severity": {
                     "green": 0,
-                    "yellow": 25,
-                    "red": 60
+                    "yellow": 80,
+                    "red": 90
                   },
-                  "name": "SpeedTest Ping"
-                },
-                {
-                  "type": "gauge",
-                  "entity": "sensor.speedtest_download",
-                  "min": 0,
-                  "max": 500,
-                  "severity": {
-                    "green": 190,
-                    "yellow": 130,
-                    "red": 0
-                  },
-                  "needle": true,
-                  "name": "SpeedTest Download"
-                }
-              ]
-            },
-            {
-              "type": "gauge",
-              "entity": "sensor.omv_filesystem",
-              "name": "OMV RAID Disk Used",
-              "needle": true,
-              "severity": {
-                "green": 0,
-                "yellow": 80,
-                "red": 90
-              },
-              "tap_action": {
-                "action": "more-info"
-              }
-            },
-            {
-              "type": "horizontal-stack",
-              "cards": [
-                {
-                  "type": "gauge",
-                  "entity": "sensor.glances_gadgeteer_co_za_memory_usage",
-                  "name": "OMV RAM Used",
-                  "unit": "%",
-                  "min": 0,
-                  "max": 100,
-                  "needle": true,
-                  "severity": {
-                    "green": 0,
-                    "yellow": 80,
-                    "red": 90
+                  "tap_action": {
+                    "action": "more-info"
                   }
                 },
                 {
-                  "type": "gauge",
-                  "entity": "sensor.omv_filesystem_2",
-                  "name": "OMV Disk Used",
-                  "min": 0,
-                  "max": 100,
-                  "needle": true,
-                  "severity": {
-                    "green": 0,
-                    "yellow": 80,
-                    "red": 90
-                  }
+                  "type": "horizontal-stack",
+                  "cards": [
+                    {
+                      "type": "gauge",
+                      "entity": "sensor.glances_gadgeteer_co_za_memory_usage",
+                      "name": "OMV RAM Used",
+                      "unit": "%",
+                      "min": 0,
+                      "max": 100,
+                      "needle": true,
+                      "severity": {
+                        "green": 0,
+                        "yellow": 80,
+                        "red": 90
+                      }
+                    },
+                    {
+                      "type": "gauge",
+                      "entity": "sensor.ata_kingfast_sdb_sdb_used",
+                      "name": "OMV Disk Used",
+                      "min": 0,
+                      "max": 100,
+                      "needle": true,
+                      "severity": {
+                        "green": 0,
+                        "yellow": 80,
+                        "red": 90
+                      }
+                    },
+                    {
+                      "type": "gauge",
+                      "entity": "sensor.system_monitor_processor_use",
+                      "name": "OMV CPU",
+                      "needle": true,
+                      "severity": {
+                        "green": 0,
+                        "yellow": 80,
+                        "red": 90
+                      }
+                    }
+                  ]
                 },
                 {
-                  "type": "gauge",
-                  "entity": "sensor.system_monitor_processor_use",
-                  "name": "OMV CPU",
-                  "needle": true,
-                  "severity": {
-                    "green": 0,
-                    "yellow": 80,
-                    "red": 90
-                  }
-                }
-              ]
-            },
-            {
-              "type": "horizontal-stack",
-              "cards": [
-                {
-                  "type": "gauge",
-                  "entity": "sensor.glances_gadgeteer_co_za_memory_usage",
-                  "name": "VPS RAM Used",
-                  "unit": "%",
-                  "min": 0,
-                  "max": 100,
-                  "needle": true,
-                  "severity": {
-                    "green": 0,
-                    "yellow": 80,
-                    "red": 90
-                  }
-                },
-                {
-                  "type": "gauge",
-                  "entity": "sensor.glances_gadgeteer_co_za_etc_hosts_disk_usage",
-                  "name": "VPS Disk Used",
-                  "min": 0,
-                  "max": 100,
-                  "needle": true,
-                  "severity": {
-                    "green": 0,
-                    "yellow": 80,
-                    "red": 90
-                  }
-                },
-                {
-                  "type": "gauge",
-                  "entity": "sensor.glances_gadgeteer_co_za_cpu_usage",
-                  "name": "VPS CPU Usage",
-                  "unit": "%",
-                  "min": 0,
-                  "needle": true,
-                  "severity": {
-                    "green": 0,
-                    "yellow": 80,
-                    "red": 90
-                  }
+                  "type": "horizontal-stack",
+                  "cards": [
+                    {
+                      "type": "gauge",
+                      "entity": "sensor.glances_gadgeteer_co_za_memory_usage",
+                      "name": "VPS RAM Used",
+                      "unit": "%",
+                      "min": 0,
+                      "max": 100,
+                      "needle": true,
+                      "severity": {
+                        "green": 0,
+                        "yellow": 80,
+                        "red": 90
+                      }
+                    },
+                    {
+                      "type": "gauge",
+                      "entity": "sensor.glances_gadgeteer_co_za_etc_hosts_disk_usage",
+                      "name": "VPS Disk Used",
+                      "min": 0,
+                      "max": 100,
+                      "needle": true,
+                      "severity": {
+                        "green": 0,
+                        "yellow": 80,
+                        "red": 90
+                      }
+                    },
+                    {
+                      "type": "gauge",
+                      "entity": "sensor.glances_gadgeteer_co_za_cpu_usage",
+                      "name": "VPS CPU Usage",
+                      "unit": "%",
+                      "min": 0,
+                      "needle": true,
+                      "severity": {
+                        "green": 0,
+                        "yellow": 80,
+                        "red": 90
+                      }
+                    }
+                  ]
                 }
               ]
             },
@@ -858,29 +817,91 @@
               ]
             },
             {
-              "type": "custom:mini-graph-card",
-              "name": "Speedtest Stats - 7 Days",
-              "entities": [
+              "type": "vertical-stack",
+              "cards": [
                 {
-                  "entity": "sensor.speedtest_download",
-                  "name": "Download"
+                  "type": "markdown",
+                  "content": "### 🌐 Network Status\n**Download:** {{ states('sensor.speedtest_download') }} Mbps\n**Latency:** {{ states('sensor.speedtest_ping') }} ms\n**Loss:** {{ states('sensor.speedtest_packet_loss') }} %\n\n*Last updated: {{ as_timestamp(states.sensor | selectattr('entity_id', 'search', 'speedtest_last_run') | map(attribute='state') | first) | timestamp_custom('%H:%M') if (states.sensor | selectattr('entity_id', 'search', 'speedtest_last_run') | map(attribute='state') | first) else 'Never' }}*"
                 },
                 {
-                  "entity": "sensor.speedtest_upload",
-                  "name": "Upload"
+                  "type": "history-graph",
+                  "entities": [
+                    {
+                      "entity": "sensor.speedtest_download"
+                    },
+                    {
+                      "entity": "sensor.speedtest_upload"
+                    }
+                  ],
+                  "title": "Speedtest Tracker Speeds",
+                  "hours_to_show": 24
+                },
+                {
+                  "type": "history-graph",
+                  "entities": [
+                    {
+                      "entity": "sensor.speedtest_ping"
+                    }
+                  ],
+                  "title": "Speedtest Tracker Ping",
+                  "hours_to_show": 24
+                },
+                {
+                  "type": "history-graph",
+                  "entities": [
+                    {
+                      "entity": "sensor.speedtest_packet_loss"
+                    }
+                  ],
+                  "title": "Speedtest Tracker Packet Loss"
+                }
+              ]
+            },
+            {
+              "type": "vertical-stack",
+              "cards": [
+                {
+                  "type": "gauge",
+                  "entity": "sensor.opnsense_temp_cpu_0",
+                  "needle": true,
+                  "severity": {
+                    "green": 0,
+                    "yellow": 69,
+                    "red": 75
+                  }
+                },
+                {
+                  "type": "gauge",
+                  "entity": "sensor.opnsense_filesystem_used_percentage_root",
+                  "needle": true,
+                  "severity": {
+                    "green": 0,
+                    "yellow": 20,
+                    "red": 50
+                  }
+                },
+                {
+                  "type": "gauge",
+                  "entity": "sensor.router_lan_memory_buffers_used_percentage",
+                  "needle": true,
+                  "severity": {
+                    "green": 0,
+                    "yellow": 80,
+                    "red": 90
+                  }
+                },
+                {
+                  "type": "gauge",
+                  "entity": "sensor.opnsense_gateway_wan_gw_loss",
+                  "needle": true,
+                  "severity": {
+                    "green": 0,
+                    "yellow": 3,
+                    "red": 7
+                  }
                 }
               ],
-              "icon": "hass:speedometer",
-              "height": 200,
-              "line_width": 2,
-              "align_icon": "right",
-              "align_state": "center",
-              "show": {
-                "fill": true,
-                "labels": true,
-                "extrema": true
-              },
-              "hours_to_show": 168
+              "title": "OPNsense"
             }
           ]
         },
@@ -908,126 +929,40 @@
               "type": "entities",
               "entities": [
                 {
-                  "entity": "sensor.ham_radio_propagation_solar_hf_12_10_day",
-                  "name": "HF Conditions 12m-10m Day"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_hf_12_10_night",
-                  "name": "HF Conditions 12m-10m Night"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_hf_17_15_day",
-                  "name": "HF Conditions 17m-15m Day"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_hf_17_15_night",
-                  "name": "HF Conditions 17m-15m Night"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_hf_30_20_day",
-                  "name": "HF Conditions 30m-20m Day"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_hf_30_20_night",
-                  "name": "HF Conditions 30m-20m Night"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_hf_80_40_day",
-                  "name": "HF Conditions 80m-40m Day"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_hf_80_40_night",
-                  "name": "HF Conditions 80m-40m Night"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_geomag_field",
-                  "name": "HF Conditions Geomag Field"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_sig_noise_lvl",
-                  "name": "HF Conditions Noise Level"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_a_index",
-                  "name": "Solar A-Index"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_bz",
-                  "name": "Solar Bz"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_flux_index",
-                  "name": "Solar Flux Index"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_fof2",
-                  "name": "Solar foF2"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_k_index",
-                  "name": "Solar K-Index"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_sunspots",
-                  "name": "Solar Sunspots"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_wind",
-                  "name": "Solar Wind"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_xray",
-                  "name": "Solar X-Ray Class"
-                },
-                {
-                  "entity": "sensor.ham_radio_propagation_solar_xray_scale",
-                  "name": "Solar X-Ray Scale"
-                }
-              ],
-              "title": "Solar Data"
-            },
-            {
-              "type": "entities",
-              "entities": [
-                {
-                  "entity": "sensor.none_ham_radios_energy_apparentpower",
+                  "entity": "sensor.ham_radios_energy_apparentpower",
                   "name": "Ham Radios ENERGY ApparentPower"
                 },
                 {
-                  "entity": "sensor.none_ham_radios_energy_current",
+                  "entity": "sensor.ham_radios_energy_current",
                   "name": "Ham Radios ENERGY Current"
                 },
                 {
-                  "entity": "sensor.none_ham_radios_energy_factor",
+                  "entity": "sensor.ham_radios_energy_factor",
                   "name": "Ham Radios ENERGY Factor"
                 },
                 {
-                  "entity": "sensor.none_ham_radios_energy_power",
+                  "entity": "sensor.ham_radios_energy_power",
                   "name": "Ham Radios ENERGY Power"
                 },
                 {
-                  "entity": "sensor.none_ham_radios_energy_reactivepower",
+                  "entity": "sensor.ham_radios_energy_reactivepower",
                   "name": "Ham Radios ENERGY ReactivePower"
                 },
                 {
-                  "entity": "sensor.none_ham_radios_energy_today",
+                  "entity": "sensor.ham_radios_energy_today",
                   "name": "Ham Radios ENERGY Today"
                 },
                 {
-                  "entity": "sensor.none_ham_radios_energy_total",
+                  "entity": "sensor.ham_radios_energy_total",
                   "name": "Ham Radios ENERGY Total"
                 },
                 {
-                  "entity": "sensor.none_ham_radios_energy_voltage",
+                  "entity": "sensor.ham_radios_energy_voltage",
                   "name": "Ham Radios ENERGY Voltage"
                 },
                 {
-                  "entity": "sensor.none_ham_radios_energy_yesterday",
+                  "entity": "sensor.ham_radios_energy_yesterday",
                   "name": "Ham Radios ENERGY Yesterday"
-                },
-                {
-                  "entity": "sensor.ham_radios_ham_radios_status",
-                  "name": "Ham Radios status"
                 }
               ],
               "title": "Ham Radios"
@@ -1797,6 +1732,50 @@
                   }
                 },
                 {
+                  "type": "custom:button-card",
+                  "entity": "input_boolean.full_charge_mode",
+                  "name": "Full Charge Mode",
+                  "color_type": "icon",
+                  "show_name": true,
+                  "show_state": false,
+                  "show_label": true,
+                  "size": "15%",
+                  "tap_action": {
+                    "action": "none"
+                  },
+                  "hold_action": {
+                    "action": "more-info"
+                  },
+                  "state": [
+                    {
+                      "value": "off",
+                      "icon": "mdi:battery-check",
+                      "color": "green",
+                      "label": "[[[ return 'Off - last 100% ' + states[\"sensor.battery_last_full_days\"].state + ' days ago'; ]]]"
+                    },
+                    {
+                      "value": "on",
+                      "icon": "mdi:battery-sync",
+                      "color": "orange",
+                      "label": "[[[ const h = parseInt(states[\"input_number.min_soc_full_charge_hold\"].state); const m = parseFloat(states[\"sensor.victron_battery_min_soc\"].state); return (m >= h) ? 'ACTIVE - holding min SoC at ' + h + '% until 100%' : 'ACTIVE - waiting for ' + (h + 5) + '% SOC to hold'; ]]]",
+                      "styles": {
+                        "card": [
+                          {
+                            "animation": "blink 3s ease infinite"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "styles": {
+                    "card": [
+                      {
+                        "height": "100px"
+                      }
+                    ]
+                  }
+                },
+                {
                   "type": "custom:restriction-card",
                   "duration": 10,
                   "restrictions": {
@@ -1818,41 +1797,6 @@
               ]
             },
             {
-              "type": "vertical-stack",
-              "cards": [
-                {
-                  "type": "custom:mini-graph-card",
-                  "name": "Solar Stats - 3 Days",
-                  "entities": [
-                    {
-                      "entity": "sensor.pv_power_charger",
-                      "name": "Solar Charger Yield"
-                    },
-                    {
-                      "entity": "sensor.radiation_converted",
-                      "name": "W/Station Yield"
-                    },
-                    {
-                      "entity": "sensor.power_production_now",
-                      "name": "Forecast"
-                    }
-                  ],
-                  "icon": "hass:power",
-                  "height": 200,
-                  "line_width": 2,
-                  "align_icon": "right",
-                  "align_state": "center",
-                  "decimals": 0,
-                  "show": {
-                    "fill": true,
-                    "labels": true,
-                    "extrema": true
-                  },
-                  "hours_to_show": 72
-                }
-              ]
-            },
-            {
               "type": "gauge",
               "entity": "sensor.battery_last_full_days",
               "name": "Battery Last Fully Charged",
@@ -1865,17 +1809,6 @@
                 "yellow": 6,
                 "red": 10
               }
-            },
-            {
-              "type": "entities",
-              "entities": [
-                {
-                  "entity": "sensor.ac_loads"
-                },
-                {
-                  "entity": "sensor.custom_ac_loads"
-                }
-              ]
             }
           ]
         }

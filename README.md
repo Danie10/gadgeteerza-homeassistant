@@ -1,5 +1,5 @@
 # GadgeteerZA Home Assistant
-A repository of the YAML files used to configure my Home Assistant instance. My instance is hosted in a Docker container on an Intel NUC inside the home.
+A repository of the YAML files used to configure my Home Assistant instance. My instance is hosted in a Docker container on my OpenMediaVault (OMV) home server.
 
 ## Screenshots
 <p align="center"><img src="images/dashboard-screenshot.jpg" style="width: 500px; max-width: 100%; height: auto" title="Solar dashboard tab">
@@ -34,9 +34,13 @@ The following are some notable features that this particular installation uses:
 * Modbus TCP interface to a Victron CCGX with a Multiplus II inverter/charger, and Victron SmartSolar charger
 * Balancell battery stats read - https://balancell.com/products/balancell-p26-solar/ (not all are readable unfortunately)
 * Time left on battery to Empty (My Victron is set to cut-off at 11% SOC so I have empty as 11% SOC) as well as to the current Minimum SoC (based on current battery load in Amps as it changes in real-time). Changed sensors.yaml to just work on AC Load wattage instead of switching back and forth between charge and discharge. It now estimates time to go based on current load, whether charging or discharging, for consistency.
-* Batteries need to be fully charged at least weekly to prevent cell imbalance, so there is automation to set a timer when the battery reaches full charge, and then warn if 7 days has passed since that time, with a dashboard gauge showing the day count (see detail in discussion at https://github.com/Danie10/gadgeteerza-homeassistant/discussions/6).
+* Batteries need to be fully charged at least weekly to prevent cell imbalance, so there is automation to set a timer when the battery reaches full charge, and then warn (voice and phone) if 7 days has passed since that time, with a dashboard gauge showing the day count (see detail in discussion at https://github.com/Danie10/gadgeteerza-homeassistant/discussions/6).
+* Full-charge mode (`packages/full_charge_mode.yaml`): after 7 days without 100% SOC it saves the normal minimum SoC, raises the minimum SoC once to a hold level (50%) only after solar has already charged the battery past it (so the ESS never charges from the grid), and restores the normal minimum SoC once the battery reaches 100%. A dashboard card shows whether the mode is active.
+* HA Energy dashboard fed from existing sensors: Sonoff POWCT for total grid, Victron MPPT "yield today" for solar, and battery in/out kWh integrated from the Victron battery power register.
+* Victron MultiPlus (VE.Bus) cumulative energy counters read over Modbus (grid to loads, grid to battery, battery to loads) for cross-checking.
+* Modbus sensors checked against the Victron Modbus-TCP register list rev 3.81 (data types and scale factors).
 * Gauges tuned for severity colours
-* Ellies Efergy Engage hub energy monitoring of grid power used at DB - https://engage.efergy.com/
+* Sonoff POWCT (hall sensor on the incoming supply) for total grid power and energy, via the SonoffLAN integration - https://github.com/AlexxIT/SonoffLAN (replaced the Ellies Efergy Engage hub)
 * Tasmota firmware on Sonoff POW2 WiFi switch via MQTT showing power usage stats, and switch control
 * Glances performance stats from one local server, and a remote VPS server
 * Reolink WiFi IP cameras
@@ -70,16 +74,16 @@ The following are some notable features that this particular installation uses:
 * Voice alerts for when grid power has been lost, as well as when it is back on (it's a must in South Africa, and with a solar system you don't always know if the grid is back on, or when it has gone off)
 * Voice alert for 30 minutes before scheduled load shedding for our zone starts (just some time to put shower hot water on)
 * Critical alert when battery SOC gets down to 16%
+* Full-charge mode automations (start, hold, finish) with phone notifications - see packages/full_charge_mode.yaml
 
 ## Files
 * File in docker sub-folder is the docker-compose file I used to create the Home Assistant container
-* Other config files are inside the ha-configs subfolder for HA. All are as named. The lovelace file is a copy of the Lovelace dashboard UI config to see how the UI cards are configured, especially those with text replacement for numerical value data (it is found inside /.storage/ on the server).
+* Other config files are inside the ha-configs subfolder for HA. All are as named. Self-contained features (helpers + automations + comments) are in ha-configs/packages, loaded via `homeassistant: packages: !include_dir_named packages` in configuration.yaml (automations.yaml is managed by the HA UI, which strips comments). The lovelace file is a copy of the Lovelace dashboard UI config to see how the UI cards are configured, especially those with text replacement for numerical value data (it is found inside /.storage/ on the server).
 
 ## ToDo Wishlist
 * Try link for click on Glances card to open full Glances web page
 * Automations for motion detected on cameras
 * Automation to adjust battery minimum SoC based on next day's weather forecast
-* Automation to fully charge battery if 7 days passed without a full charge
 * Get Ambient weather card to show rain in mm instead of inches
 * Integration with Geyserwise hot water cylinder heating - no comms so may need a Geyserwise Max IoT device instead
 * Integration with Texecom burglar alarm system if possible
@@ -94,6 +98,9 @@ Just for interest this is how I've done the basic calculation, based on the Bala
   * ((74%-40%) * 206 Ah) / 13 Amps = 5.38 hours to Min SOC and grid takes over
   * Added condition for time to Min SOC to keep showing 0 hours if the SOC has already fallen below Min SOC
 Detail is in the sensors.yaml file with comments.
+
+## Changelog
+* 2026-12-05: Added full-charge mode package and dashboard card; 7-day full-charge alert now also goes to phone; normal minimum SoC lowered to 30%. Energy dashboard set up (grid, solar, battery, ham radios). Modbus sensors checked against Victron register list 3.81 (uint16 data types, Balancell scale fixes) and VE.Bus energy counters added. Battery power split into charge/discharge sensors; PV/battery sensors given state_class for long-term statistics. Weather template sensors updated for renamed (already metric) weather station entities. Broken notify services fixed in automations. Grid cost now uses City of Cape Town Home User tariff R3.56/kWh.
 
 ## Credits
 Some resources I learnt a lot from include:

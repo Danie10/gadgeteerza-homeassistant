@@ -1,6 +1,11 @@
 # Loads default set of integrations. Do not remove.
 default_config:
 
+# Packages - self-contained features (helpers + automations + comments), see /config/packages/
+# full_charge_mode.yaml = weekly 100% SOC charge without grid charging (Victron min SoC)
+homeassistant:
+  packages: !include_dir_named packages
+
 recorder:
   commit_interval: 30       # Batches writes every 30s instead of 5s
   purge_keep_days: 7        # Reduces DB size on the RAID
@@ -38,11 +43,6 @@ backup:
 modbus: !include modbus.yaml
 #monitor_docker: !include monitor_docker.yaml
 
-# Load OurGroceries app API
-#ourgroceries:
-#  username: !secret our_groceries_username
-#  password: !secret our_groceries_password
-  
 
 # Uncomment below to generate debug logging
 logger:
@@ -56,23 +56,6 @@ logger:
     #homeassistant.components.glances: debug
     #glances_api: debug
     #aiohttp: debug
-
-# Exports to InfluxDB for Grafana display of graphs etc
-#influxdb:
-#  max_retries: 5
-#  precision: s
-#  measurement_attr: unit_of_measurement
-#  include:
-#    domains:
-#      - sensor
-#      - binary_sensor
-#    entities:
-#      - sensor.ac_loads
-#      - sensor.battery_soc
-#      - sensor.thornton_solar_rad
-#  exclude:
-#    entities:
-#      - sensor.date_time
 
 # This fetches data from Speedtest Tracker
 rest:
@@ -121,13 +104,11 @@ rest:
         value_template: >
           {% set utc_time = value_json.data.data.timestamp %}
           {{ (utc_time | as_datetime | as_local).isoformat() }}
-
-        
-  
+          
 # Create custom sensor to output conversion as total potential max of forecast for panel area
 # Panel is 330W max for 1.94628m2 (8 panels = 15.57 m2 and 2,640 W max)
 # Efficiency of panel is 16.97% (Scale of 0.1697 of forecast as their potential maximum)
-# Weather station actual measured radiation 'sensor.thornton_solar_rad' is W/m2 (ignores efficiency of panels)
+# Weather station actual measured radiation 'sensor.thornton_cape_town_irradiance' is W/m2 (ignores efficiency of panels)
 # Total (W) = W/m2 * panel area * efficiency
 
 template:
@@ -142,45 +123,64 @@ template:
         icon: mdi:sun-wireless
         device_class: power
         state: >-
-          {{ states('sensor.thornton_solar_rad') | int(0) * 15.57 * 0.1697 }}
+          {{ (states('sensor.thornton_cape_town_irradiance') | float(0) * 15.57 * 0.1697) | round(0) }}
           
       - name: "Wind Speed"
         unique_id: wind_speed_batched
         unit_of_measurement: "km/h"
         icon: mdi:weather-windy
         state: >-
-          {{ (states('sensor.thornton_wind_speed') | int(0) * 1.609) | int }}
+          {{ states('sensor.thornton_cape_town_wind_speed') | float(0) | round(0) | int }}
 
       - name: "Wind Gust"
         unique_id: wind_gust_batched
         unit_of_measurement: "km/h"
         icon: mdi:weather-windy
         state: >-
-          {{ (states('sensor.thornton_wind_gust') | int(0) * 1.609) | int }}
+          {{ states('sensor.thornton_cape_town_wind_gust') | float(0) | round(0) | int }}
 
       - name: "Max Gust"
         unique_id: max_gust_batched
         unit_of_measurement: "km/h"
         icon: mdi:weather-windy
         state: >-
-          {{ (states('sensor.thornton_max_gust') | int(0) * 1.609) | int }}
+          {{ states('sensor.thornton_cape_town_max_gust') | float(0) | round(0) | int }}
 
       - name: "Rain Today"
         unique_id: rain_today_batched
         unit_of_measurement: "mm"
         icon: mdi:weather-rainy
         state: >-
-          {{ (states('sensor.thornton_daily_rain') | int(0) * 25.4) | int }}
+          {{ states('sensor.thornton_cape_town_daily_rain') | float(0) | round(1) }}
 
       - name: "Rain Event"
         unique_id: rain_event_batched
         unit_of_measurement: "mm"
         icon: mdi:weather-rainy
         state: >-
-          {{ (states('sensor.thornton_event_rain') | int(0) * 25.4) | int }}
+          {{ states('sensor.thornton_cape_town_event_rain') | float(0) | round(1) }}
 
     # 2. REAL-TIME SENSORS
   - sensor:
+    # Battery power split for the Energy dashboard (Victron reg 842: + charging, - discharging)
+    - name: Battery Charge Power
+      unique_id: battery_charge_power
+      default_entity_id: sensor.battery_charge_power
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+      availability: "{{ has_value('sensor.battery_power') }}"
+      state: "{{ [states('sensor.battery_power') | float(0), 0] | max }}"
+
+    - name: Battery Discharge Power
+      unique_id: battery_discharge_power
+      default_entity_id: sensor.battery_discharge_power
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+      availability: "{{ has_value('sensor.battery_power') }}"
+      state: "{{ [0 - states('sensor.battery_power') | float(0), 0] | max }}"
+
     - name: AC Loads Custom
       unique_id: ac_loads_custom_realtime
       default_entity_id: sensor.custom_ac_loads
@@ -196,7 +196,7 @@ template:
     - name: Monthly Grid Cost
       unique_id: monthly_grid_cost
       default_entity_id: sensor.monthly_grid_cost
-      state: "{{ (states('sensor.sonoff_10023a625a_energy_month') | float(0) * 3.44) | round(2) }}"
+      state: "{{ (states('sensor.sonoff_10023a625a_energy_month') | float(0) * 3.56) | round(2) }}"
       unit_of_measurement: "R"
   
           
@@ -257,70 +257,3 @@ template:
         {% set battery_last_full_date = as_timestamp(states('input_datetime.battery_last_full_date')) | int(0) %}
           {% set now_full_date = as_timestamp(now()) | int %}
           {{ ((now_full_date - battery_last_full_date) / 86400) | int }}
-  
-
-        
-# Weather Underground PWS
-#- platform: wundergroundpws
-#  api_key: !secret wunderground_api
-#  pws_id: !secret wunderground_station
-#  numeric_precision: decimal
-#  monitored_conditions:
-#    - temp
-#    - dewpt
-#    - heatIndex
-#    - solarRadiation
-#    - uv
-#    - windChill
-#    - precipTotal
-#    - precipRate
-#    - windGust
-#    - windSpeed
-#    - weather_1d
-#    - weather_1n
-#    - weather_2d
-#    - weather_2n
-#    - precip_1d
-#    - precip_chance_1d
-#    - temp_high_1d
-#    - temp_low_1d
-#    - wind_1d
-#    - precip_2d
-#    - precip_chance_2d
-#    - temp_high_2d
-#    - temp_low_2d
-#    - wind_2d
-
-# RSS Feed from https://expiringonnetflix.blogspot.com/
-#- platform: feedparser
-#  name: Leaving Netflix
-#  feed_url: 'https://expiringonnetflix.blogspot.com/feeds/posts/default?alt=rss'
-#  date_format: '%a, %d %b %Y %H:%M:%S %Z'
-#  scan_interval:
-#    hours: 6
-#  inclusions:
-#    - title
-#    - link
-#    - description
-#    - image
-#    - pubDate
-    
-# RSS Feed from https://www.whats-on-netflix.com/leaving-soon/
-# Installed Feedparser via HACS and rebooted
-# Needed custom:list-card so downloaded list-card.js raw file from
-# https://github.com/iantrich/list-card, and place under the /www/community subdirectory.
-# Then import it as a new resource in HA's Settings / Dashboards / 3 dot menu top right, 
-# add resource, and a Javascript module, specify relative path to that .js file
-# eg. `/hacsfiles/list-card.js`, and then clear browser cache, and refresh browser
-#- platform: feedparser
-#  name: Leaving Netflix
-#  feed_url: 'https://www.whats-on-netflix.com/leaving-soon/feed/'
-#  date_format: '%a, %d %b %Y %H:%M:%S %Z'
-#  scan_interval:
-#    hours: 6
-#  inclusions:
-#    - title
-#    - link
-#    - description
-#    - image
-#    - pubDate
