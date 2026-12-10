@@ -1,0 +1,190 @@
+# Fluweel daily visits from Cloudflare's own hourly history.
+# Why: the live "today" sensors are polls of a moving total; a bad poll (e.g. 0 visitors) corrupted daily
+# bars. Cloudflare's stored hourly data is exact at this traffic (sampleInterval 1) and does not change
+# when a poll glitches, so the per-day bars are built from it and re-imported every 15 minutes.
+#
+# Result: external statistics fluweel:real_visitors and fluweel:source_* (cumulative "sum", hourly rows,
+# UTC hours; SAST days line up because SAST is UTC+2). A day's "change" = that day's visits.
+# Sums are absolute, counted from ORIGIN (Mon 7 Dec 2026 00:00 SAST), so re-importing is idempotent.
+
+rest_command:
+  fluweel_cf_history:
+    url: https://api.cloudflare.com/client/v4/graphql
+    method: POST
+    timeout: 60
+    headers:
+      Authorization: !secret cloudflare_fluweel_token
+      Content-Type: application/json
+    payload: "{{ body }}"
+
+automation:
+  - id: fluweel_cloudflare_history_import
+    alias: Fluweel import Cloudflare history
+    description: Rebuilds hourly Fluweel visit statistics from Cloudflare every 15 minutes.
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+      - trigger: homeassistant
+        event: start
+    actions:
+      # Window = last 72 h (or from ORIGIN while history is younger). Earlier visits are fetched as a
+      # per-source "before" total, used only as a fallback baseline (see the stored baseline below).
+      - variables:
+          origin: 1796594400
+          n_ts: "{{ as_timestamp(now()) | int }}"
+          ws: "{{ [origin, ((n_ts - 259200) // 3600) * 3600] | max }}"
+          body: >-
+            {%- set f = '%Y-%m-%dT%H:%M:%SZ' -%}
+            {%- set q -%}
+            query($a:String!,$o:String!,$ws:String!,$n:String!){viewer{accounts(filter:{accountTag:$a}){
+            before:rumPageloadEventsAdaptiveGroups(limit:500,filter:{datetime_geq:$o,datetime_lt:$ws,requestHost:"fluweel.co.za"}){sum{visits} dimensions{refererHost}}
+            hours:rumPageloadEventsAdaptiveGroups(limit:5000,orderBy:[datetimeHour_ASC],filter:{datetime_geq:$ws,datetime_lt:$n,requestHost:"fluweel.co.za"}){sum{visits} dimensions{datetimeHour refererHost}}
+            }}}
+            {%- endset -%}
+            {{ {'query': q,
+                'variables': {'a': 'YOUR_CLOUDFLARE_ACCOUNT_TAG',
+                              'o': origin | timestamp_custom(f, false),
+                              'ws': ws | timestamp_custom(f, false),
+                              'n': n_ts | timestamp_custom(f, false)}} | to_json }}
+          ids:
+            real: real_visitors
+            direct: source_direct
+            facebook: source_facebook
+            instagram: source_instagram
+            tiktok: source_tiktok
+            google: source_google
+            other: source_other
+          names:
+            real: Fluweel real visitors
+            direct: Fluweel source direct
+            facebook: Fluweel source Facebook
+            instagram: Fluweel source Instagram
+            tiktok: Fluweel source TikTok
+            google: Fluweel source Google
+            other: Fluweel source other
+      - action: rest_command.fluweel_cf_history
+        data:
+          body: "{{ body }}"
+        response_variable: cf
+      # Only continue on a clean answer.
+      - condition: template
+        value_template: >-
+          {{ cf is defined and cf.status == 200 and cf.content is mapping
+             and cf.content.data is not none and not cf.content.get('errors') }}
+      - variables:
+          acc: "{{ cf.content.data.viewer.accounts[0] }}"
+          before_total: "{{ acc.before | map(attribute='sum.visits') | sum }}"
+      # Baseline = the cumulative sum already stored in our own statistics at the hour before the window
+      # start. Reading it back instead of re-querying Cloudflare keeps the sums absolute once the oldest
+      # visits age out of RUM retention, where the "before" query would answer 0 and restart the series.
+      - action: recorder.get_statistics
+        data:
+          statistic_ids:
+            - fluweel:real_visitors
+            - fluweel:source_direct
+            - fluweel:source_facebook
+            - fluweel:source_instagram
+            - fluweel:source_tiktok
+            - fluweel:source_google
+            - fluweel:source_other
+          start_time: "{{ (ws - 3600) | timestamp_custom('%Y-%m-%dT%H:%M:%S+00:00', false) }}"
+          end_time: "{{ ws | timestamp_custom('%Y-%m-%dT%H:%M:%S+00:00', false) }}"
+          period: hour
+          types: [sum]
+        response_variable: base
+      - variables:
+          base_sums: >-
+            {% set ns = namespace(m={}) %}
+            {% for c, sid in ids.items() %}
+              {% set ns.m = dict(ns.m, **{c: none}) %}
+              {% for r in base.statistics.get('fluweel:' ~ sid, []) %}
+                {% if r.sum is not none %}
+                  {% set ns.m = dict(ns.m, **{c: r.sum | float(0)}) %}
+                {% endif %}
+              {% endfor %}
+            {% endfor %}
+            {{ ns.m }}
+      - variables:
+          base_found: "{{ base_sums.get('real') is not none }}"
+      # An empty "hours" answer (status 200 but no data) must never be imported: it would overwrite
+      # good history with zeros. A window that starts after ORIGIN also needs a baseline it can trust:
+      # the stored sum, or failing that earlier visits from the "before" query.
+      - condition: template
+        value_template: >-
+          {{ (acc.hours | count) > 0
+             and (ws == origin or base_found or before_total > 0) }}
+      - variables:
+          series: >-
+            {% macro cat(h) -%}
+            {%- if h in ['', none] -%}direct
+            {%- elif h is search('facebook|(^|\.)fb\.') -%}facebook
+            {%- elif h is search('instagram') -%}instagram
+            {%- elif h is search('tiktok') -%}tiktok
+            {%- elif h is search('google') -%}google
+            {%- else -%}other{%- endif -%}
+            {%- endmacro %}
+            {% set cats = ['direct', 'facebook', 'instagram', 'tiktok', 'google', 'other'] %}
+            {% set ns = namespace(inc={}, run={}, rows={}) %}
+            {% for c in cats + ['real'] %}
+              {% set ns.run = dict(ns.run, **{c: 0}) %}
+              {% set ns.rows = dict(ns.rows, **{c: []}) %}
+            {% endfor %}
+            {% if base_found %}
+              {% for c in cats + ['real'] %}
+                {% set ns.run = dict(ns.run, **{c: base_sums.get(c) | float(0)}) %}
+              {% endfor %}
+            {% else %}
+              {% for r in acc.before %}
+                {% set c = cat(r.dimensions.refererHost) | trim %}
+                {% set ns.run = dict(ns.run, **{c: ns.run[c] + r.sum.visits, 'real': ns.run['real'] + r.sum.visits}) %}
+              {% endfor %}
+            {% endif %}
+            {% for r in acc.hours %}
+              {% set k = (as_timestamp(r.dimensions.datetimeHour) | int | string) ~ '|' ~ (cat(r.dimensions.refererHost) | trim) %}
+              {% set ns.inc = dict(ns.inc, **{k: ns.inc.get(k, 0) + r.sum.visits}) %}
+            {% endfor %}
+            {% for t in range(ws, ((n_ts // 3600) * 3600) + 3600, 3600) %}
+              {% for c in cats %}
+                {% set v = ns.inc.get((t | string) ~ '|' ~ c, 0) %}
+                {% set ns.run = dict(ns.run, **{c: ns.run[c] + v, 'real': ns.run['real'] + v}) %}
+              {% endfor %}
+              {% for c in cats + ['real'] %}
+                {% set row = {'start': t | timestamp_custom('%Y-%m-%dT%H:%M:%S+00:00', false), 'state': ns.run[c], 'sum': ns.run[c]} %}
+                {% set ns.rows = dict(ns.rows, **{c: ns.rows[c] + [row]}) %}
+              {% endfor %}
+            {% endfor %}
+            {{ ns.rows }}
+      # Monotonic check: visits are a running total, so an hour already stored can never come back lower.
+      # If any hour in the new answer is below what is stored, the answer is bad: import nothing.
+      - action: recorder.get_statistics
+        data:
+          statistic_ids: [fluweel:real_visitors]
+          start_time: "{{ ws | timestamp_custom('%Y-%m-%dT%H:%M:%S+00:00', false) }}"
+          period: hour
+          types: [sum]
+        response_variable: st
+      - condition: template
+        value_template: >-
+          {% set ns = namespace(ok=true, m={}) %}
+          {% for r in series.real %}
+            {% set ns.m = dict(ns.m, **{(as_timestamp(r.start) | int | string): r.sum}) %}
+          {% endfor %}
+          {% for x in st.statistics.get('fluweel:real_visitors', []) %}
+            {% set t = ((x.start / 1000) if x.start is number else as_timestamp(x.start)) | int %}
+            {% set v = ns.m.get(t | string) %}
+            {% if v is not none and x.sum is not none and v < x.sum - 0.5 %}{% set ns.ok = false %}{% endif %}
+          {% endfor %}
+          {{ ns.ok }}
+      - repeat:
+          for_each: [real, direct, facebook, instagram, tiktok, google, other]
+          sequence:
+            - action: recorder.import_statistics
+              data:
+                statistic_id: "fluweel:{{ ids[repeat.item] }}"
+                source: fluweel
+                name: "{{ names[repeat.item] }}"
+                unit_of_measurement: visits
+                has_mean: false
+                has_sum: true
+                stats: "{{ series[repeat.item] }}"

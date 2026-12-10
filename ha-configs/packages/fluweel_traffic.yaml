@@ -1,0 +1,208 @@
+# Fluweel (fluweel.co.za) visitor numbers from Cloudflare's GraphQL Analytics API.
+# Token: secrets.yaml `cloudflare_fluweel_token` ("Bearer ..."), Zone > Analytics > Read on fluweel.co.za only.
+# All counts exclude the home IP. "Today" = since midnight SA time. Definitions match the
+# Cloudflare dashboard (Analytics > Visitors, filter Client IP != home IP):
+#   visits    = sum of Cloudflare "visits"
+#   page views = HTML responses, status 200, requestSource eyeball
+# Cloudflare samples busy queries, so numbers can be slightly off. Added 2026-12-07.
+#
+# Second block: Cloudflare Web Analytics (real browsers only, bots excluded). Account-level data,
+# token also needs Account > Account Analytics > Read. Cannot exclude the home IP.
+# Per-source sensors group referrer hosts (l.facebook.com, m.facebook.com, ...) into one count.
+
+rest:
+  - resource: https://api.cloudflare.com/client/v4/graphql
+    method: POST
+    scan_interval: 900
+    timeout: 30
+    headers:
+      Authorization: !secret cloudflare_fluweel_token
+      Content-Type: application/json
+    payload_template: >-
+      {%- set f = '%Y-%m-%dT%H:%M:%SZ' -%}
+      {%- set t = as_timestamp(today_at()) -%}
+      {%- set home = '102.212.62.223' -%}
+      {%- set q -%}
+      query($z:String!,$y:String!,$t:String!,$n:String!){viewer{zones(filter:{zoneTag:$z}){
+      za_today_visits:httpRequestsAdaptiveGroups(limit:1,filter:{datetime_geq:$t,datetime_lt:$n,clientIP_neq:"{{ home }}",clientCountryName:"ZA"}){sum{visits}}
+      za_today_pageviews:httpRequestsAdaptiveGroups(limit:1,filter:{datetime_geq:$t,datetime_lt:$n,clientIP_neq:"{{ home }}",clientCountryName:"ZA",edgeResponseContentTypeName:"html",edgeResponseStatus:200,requestSource:"eyeball"}){count}
+      all_today_visits:httpRequestsAdaptiveGroups(limit:1,filter:{datetime_geq:$t,datetime_lt:$n,clientIP_neq:"{{ home }}"}){sum{visits}}
+      za_yesterday_visits:httpRequestsAdaptiveGroups(limit:1,filter:{datetime_geq:$y,datetime_lt:$t,clientIP_neq:"{{ home }}",clientCountryName:"ZA"}){sum{visits}}
+      }}}
+      {%- endset -%}
+      {{ {'query': q,
+          'variables': {'z': 'YOUR_CLOUDFLARE_ZONE_ID',
+                        'y': (t - 86400) | timestamp_custom(f, false),
+                        't': t | timestamp_custom(f, false),
+                        'n': as_timestamp(utcnow()) | timestamp_custom(f, false)}} | to_json }}
+    sensor:
+      - name: Fluweel visits today (SA)
+        unique_id: fluweel_visits_today_za
+        icon: mdi:account-group
+        unit_of_measurement: visits
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json.data is not none }}"
+        value_template: >-
+          {% set r = value_json.data.viewer.zones[0].za_today_visits %}{{ r[0].sum.visits if r else 0 }}
+      - name: Fluweel page views today (SA)
+        unique_id: fluweel_pageviews_today_za
+        icon: mdi:file-eye
+        unit_of_measurement: views
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json.data is not none }}"
+        value_template: >-
+          {% set r = value_json.data.viewer.zones[0].za_today_pageviews %}{{ r[0].count if r else 0 }}
+      - name: Fluweel visits today (all)
+        unique_id: fluweel_visits_today_all
+        icon: mdi:earth
+        unit_of_measurement: visits
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json.data is not none }}"
+        value_template: >-
+          {% set r = value_json.data.viewer.zones[0].all_today_visits %}{{ r[0].sum.visits if r else 0 }}
+      - name: Fluweel visits yesterday (SA)
+        unique_id: fluweel_visits_yesterday_za
+        icon: mdi:calendar-arrow-left
+        unit_of_measurement: visits
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json.data is not none }}"
+        value_template: >-
+          {% set r = value_json.data.viewer.zones[0].za_yesterday_visits %}{{ r[0].sum.visits if r else 0 }}
+
+  - resource: https://api.cloudflare.com/client/v4/graphql
+    method: POST
+    scan_interval: 900
+    timeout: 30
+    headers:
+      Authorization: !secret cloudflare_fluweel_token
+      Content-Type: application/json
+    payload_template: >-
+      {%- set f = '%Y-%m-%dT%H:%M:%SZ' -%}
+      {%- set t = as_timestamp(today_at()) -%}
+      {%- set q -%}
+      query($a:String!,$t:String!,$n:String!){viewer{accounts(filter:{accountTag:$a}){
+      totals:rumPageloadEventsAdaptiveGroups(limit:1,filter:{datetime_geq:$t,datetime_lt:$n,requestHost:"fluweel.co.za"}){count sum{visits}}
+      sources:rumPageloadEventsAdaptiveGroups(limit:50,orderBy:[sum_visits_DESC],filter:{datetime_geq:$t,datetime_lt:$n,requestHost:"fluweel.co.za"}){sum{visits} dimensions{refererHost}}
+      products:rumPageloadEventsAdaptiveGroups(limit:20,orderBy:[count_DESC],filter:{datetime_geq:$t,datetime_lt:$n,requestHost:"fluweel.co.za",requestPath_like:"/product/%"}){count dimensions{requestPath}}
+      }}}
+      {%- endset -%}
+      {{ {'query': q,
+          'variables': {'a': 'YOUR_CLOUDFLARE_ACCOUNT_TAG',
+                        't': t | timestamp_custom(f, false),
+                        'n': as_timestamp(utcnow()) | timestamp_custom(f, false)}} | to_json }}
+    sensor:
+      # total_increasing: the midnight drop to 0 is a reset, so daily stat "change" = visits that day
+      # (state_class measurement + max carried yesterday total into the new day bucket)
+      - name: Fluweel real visitors today
+        unique_id: fluweel_real_visitors_today
+        icon: mdi:account-check
+        unit_of_measurement: visits
+        state_class: total_increasing
+        # Guard: Cloudflare sometimes returns a bad low reading (0) mid-day. Treat a drop as unavailable
+        # so the recorder does not count it as a midnight reset. A drop is only accepted when the
+        # sensor was last updated before today's midnight (the real daily reset).
+        availability: >-
+          {% if value_json is not defined or value_json.data is none %}false
+          {% else %}
+          {% set r = value_json.data.viewer.accounts[0].totals %}
+          {% set new = r[0].sum.visits if r else 0 %}
+          {% set e = states.sensor.fluweel_real_visitors_today %}
+          {{ e is none or new >= (e.state | int(0)) or e.last_updated < today_at() }}
+          {% endif %}
+        json_attributes_path: "$.data.viewer.accounts[0]"
+        json_attributes:
+          - sources
+          - products
+        value_template: >-
+          {% set r = value_json.data.viewer.accounts[0].totals %}{{ r[0].sum.visits if r else 0 }}
+      - name: Fluweel real page views today
+        unique_id: fluweel_real_pageviews_today
+        icon: mdi:file-eye-outline
+        unit_of_measurement: views
+        state_class: measurement
+        availability: "{{ value_json is defined and value_json.data is not none }}"
+        value_template: >-
+          {% set r = value_json.data.viewer.accounts[0].totals %}{{ r[0].count if r else 0 }}
+
+template:
+  - sensor:
+      - name: Fluweel source Facebook today
+        unique_id: fluweel_source_facebook_today
+        icon: mdi:facebook
+        unit_of_measurement: visits
+        state_class: total_increasing
+        availability: "{{ has_value('sensor.fluweel_real_visitors_today') }}"
+        state: >-
+          {{ (state_attr('sensor.fluweel_real_visitors_today', 'sources') or [])
+             | selectattr('dimensions.refererHost', 'search', 'facebook|(^|\.)fb\.') | map(attribute='sum.visits') | sum }}
+      - name: Fluweel source Instagram today
+        unique_id: fluweel_source_instagram_today
+        icon: mdi:instagram
+        unit_of_measurement: visits
+        state_class: total_increasing
+        availability: "{{ has_value('sensor.fluweel_real_visitors_today') }}"
+        state: >-
+          {{ (state_attr('sensor.fluweel_real_visitors_today', 'sources') or [])
+             | selectattr('dimensions.refererHost', 'search', 'instagram') | map(attribute='sum.visits') | sum }}
+      - name: Fluweel source TikTok today
+        unique_id: fluweel_source_tiktok_today
+        icon: mdi:music-note
+        unit_of_measurement: visits
+        state_class: total_increasing
+        availability: "{{ has_value('sensor.fluweel_real_visitors_today') }}"
+        state: >-
+          {{ (state_attr('sensor.fluweel_real_visitors_today', 'sources') or [])
+             | selectattr('dimensions.refererHost', 'search', 'tiktok') | map(attribute='sum.visits') | sum }}
+      - name: Fluweel source Google today
+        unique_id: fluweel_source_google_today
+        icon: mdi:google
+        unit_of_measurement: visits
+        state_class: total_increasing
+        availability: "{{ has_value('sensor.fluweel_real_visitors_today') }}"
+        state: >-
+          {{ (state_attr('sensor.fluweel_real_visitors_today', 'sources') or [])
+             | selectattr('dimensions.refererHost', 'search', 'google') | map(attribute='sum.visits') | sum }}
+      - name: Fluweel source direct today
+        unique_id: fluweel_source_direct_today
+        icon: mdi:keyboard
+        unit_of_measurement: visits
+        state_class: total_increasing
+        availability: "{{ has_value('sensor.fluweel_real_visitors_today') }}"
+        state: >-
+          {{ (state_attr('sensor.fluweel_real_visitors_today', 'sources') or [])
+             | selectattr('dimensions.refererHost', 'in', ['', none]) | map(attribute='sum.visits') | sum }}
+      - name: Fluweel source other today
+        unique_id: fluweel_source_other_today
+        icon: mdi:link-variant
+        unit_of_measurement: visits
+        state_class: total_increasing
+        availability: "{{ has_value('sensor.fluweel_real_visitors_today') }}"
+        state: >-
+          {% set s = (state_attr('sensor.fluweel_real_visitors_today', 'sources') or [])
+             | rejectattr('dimensions.refererHost', 'in', ['', none])
+             | rejectattr('dimensions.refererHost', 'search', 'facebook|(^|\.)fb\.|instagram|tiktok|google') | list %}
+          {{ s | map(attribute='sum.visits') | sum }}
+        attributes:
+          hosts: >-
+            {{ (state_attr('sensor.fluweel_real_visitors_today', 'sources') or [])
+               | rejectattr('dimensions.refererHost', 'in', ['', none])
+               | rejectattr('dimensions.refererHost', 'search', 'facebook|(^|\.)fb\.|instagram|tiktok|google')
+               | selectattr('sum.visits', 'gt', 0)
+               | map(attribute='dimensions.refererHost') | join(', ') }}
+      # Product pages viewed today (real browsers). Name comes from the URL slug, e.g.
+      # /product/orange-obsession/ -> "Orange Obsession". Attribute `views` = all products, most viewed first.
+      - name: Fluweel top product today
+        unique_id: fluweel_top_product_today
+        icon: mdi:candy
+        availability: "{{ has_value('sensor.fluweel_real_visitors_today') }}"
+        state: >-
+          {% set p = state_attr('sensor.fluweel_real_visitors_today', 'products') or [] %}
+          {{ p[0].dimensions.requestPath.split('/')[2] | replace('-', ' ') | title if p else 'None yet' }}
+        attributes:
+          views: >-
+            {% set ns = namespace(d={}) %}
+            {% for r in state_attr('sensor.fluweel_real_visitors_today', 'products') or [] %}
+              {% set n = r.dimensions.requestPath.split('/')[2] | replace('-', ' ') | title %}
+              {% set ns.d = dict(ns.d, **{n: ns.d.get(n, 0) + r.count}) %}
+            {% endfor %}
+            {{ ns.d }}
